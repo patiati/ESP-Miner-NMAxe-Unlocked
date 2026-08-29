@@ -170,8 +170,8 @@ uint8_t BM1366::get_asic_count(){
 }
 
 
-void BM1366::frequency_ramp_up(float target_frequency){
-    this->set_frequency(56.25, target_frequency);
+bool BM1366::frequency_ramp_up(float target_frequency){
+    return this->set_frequency(56.25, target_frequency);
 }
 
 bool BM1366::set_frequency(float current_frequency, float target_frequency){
@@ -224,7 +224,7 @@ void BM1366::change_uart_baud(uint32_t baudrate){
     BMxxx::change_uart_baud(baudrate);
 }
 
-void BM1366::init(uint64_t freq, int diff, uint8_t asic_count){
+bool BM1366::init(uint64_t freq, int diff, uint8_t asic_count){
 
     uint8_t init4[11] = {0x55, 0xAA, 0x51, 0x09, 0x00, 0xA8, 0x00, 0x07, 0x00, 0x00, 0x03};
     this->send(init4, 11);
@@ -278,7 +278,10 @@ void BM1366::init(uint64_t freq, int diff, uint8_t asic_count){
         this->_send_bm1366((TYPE_CMD | GROUP_SINGLE | CMD_WRITE), set_3c_register_third, 6);
     }
 
-    this->frequency_ramp_up((float)freq);//do_frequency_ramp_up();
+    bool freq_ok = this->frequency_ramp_up((float)freq);//do_frequency_ramp_up();
+    if (!freq_ok) {
+        LOG_E("PLL ramp to %.0f MHz FAILED, ASIC is stuck at a lower clock — hashrate will be reduced", (float)freq);
+    }
 
     // this->_set_hash_frequency(freq);//BM1366_send_hash_frequency(frequency);
 
@@ -292,6 +295,7 @@ void BM1366::init(uint64_t freq, int diff, uint8_t asic_count){
 
     uint8_t init795[11] = {0x55, 0xAA, 0x51, 0x09, 0x00, 0xA4, 0x90, 0x00, 0xFF, 0xFF, 0x1C};
     this->send(init795, 11);
+    return freq_ok;
 }
 
 void BM1366::send_work_to_asic(asic_job *job){

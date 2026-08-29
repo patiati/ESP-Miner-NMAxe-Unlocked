@@ -41,11 +41,16 @@ void BM1370::_set_chip_address(uint8_t address){
     this->_send_bm1370((TYPE_CMD | GROUP_SINGLE | CMD_SETADDRESS), chip_addr, 2);
 }
 
-bool BM1370::_set_hash_frequency(int id, float target_freq, float max_diff){
+bool BM1370::_set_hash_frequency(int id, float target_freq){
+    // Same progressive-narrowing algorithm as BM1373 (aligned with NerdQAxePlus):
+    // start with a 2.0 MHz tolerance and narrow it as better candidates appear.
+    // A tight fixed tolerance (e.g. 0.002 MHz) would reject 6.25 MHz ramp steps
+    // the PLL cannot synthesize exactly (e.g. 756.25 MHz), aborting the whole
+    // ramp and silently leaving the ASIC at the previous step (750 MHz).
     uint8_t freqbuf[6] = {0x00, 0x08, 0x40, 0xA0, 0x02, 0x41};
     uint8_t postdiv_min = 255;
     uint8_t postdiv2_min = 255;
-    float best_freq = 0;
+    float best_freq = 0, min_diff = 2.0f;
     uint8_t best_refdiv = 0, best_fbdiv = 0, best_postdiv1 = 0, best_postdiv2 = 0;
 
     for (uint8_t refdiv = 2; refdiv > 0; refdiv--) {
@@ -53,21 +58,24 @@ bool BM1370::_set_hash_frequency(int id, float target_freq, float max_diff){
             for (uint8_t postdiv2 = 7; postdiv2 > 0; postdiv2--) {
                 uint16_t fb_divider = round(target_freq / 25.0 * (refdiv * postdiv2 * postdiv1));
                 float newf = 25.0 * fb_divider / (refdiv * postdiv2 * postdiv1);
-                
-                if (fb_divider >= 0xa0 && fb_divider <= 0xef &&
-                    fabs(target_freq - newf) < max_diff &&
-                    postdiv1 >= postdiv2 &&
-                    postdiv1 * postdiv2 < postdiv_min &&
-                    postdiv2 <= postdiv2_min) {
-                    
-                    postdiv2_min = postdiv2;
-                    postdiv_min = postdiv1 * postdiv2;
-                    best_freq = newf;
-                    best_refdiv = refdiv;
-                    best_fbdiv = fb_divider;
-                    best_postdiv1 = postdiv1;
-                    best_postdiv2 = postdiv2;
-                }
+                float err = fabs(target_freq - newf);
+
+                if (fb_divider < 0xa0 || fb_divider > 0xef) continue;
+                if (err > min_diff) continue;
+                if (postdiv1 < postdiv2) continue;
+
+                uint8_t product = postdiv1 * postdiv2;
+                if (best_fbdiv != 0 &&
+                    !(product < postdiv_min && postdiv2 <= postdiv2_min)) continue;
+
+                postdiv2_min  = postdiv2;
+                postdiv_min   = product;
+                best_freq     = newf;
+                min_diff      = err;   // progressive narrowing: reject worse matches
+                best_refdiv   = refdiv;
+                best_fbdiv    = fb_divider;
+                best_postdiv1 = postdiv1;
+                best_postdiv2 = postdiv2;
             }
         }
     }
@@ -78,14 +86,13 @@ bool BM1370::_set_hash_frequency(int id, float target_freq, float max_diff){
     }
 
     freqbuf[0] = (id != -1) ? (id * 2) : freqbuf[0];
-    freqbuf[1] = freqbuf[1];
     freqbuf[2] = (best_fbdiv * 25 / best_refdiv >= 2400) ? 0x50 : 0x40;
     freqbuf[3] = best_fbdiv;
     freqbuf[4] = best_refdiv;
     freqbuf[5] = (((best_postdiv1 - 1) & 0xf) << 4) | ((best_postdiv2 - 1) & 0xf);
 
     this->_send_bm1370(TYPE_CMD | GROUP_ALL | CMD_WRITE, freqbuf, 6);
-    // LOG_W("Setting clock frequency to %.2fMHz (%.2f)", target_freq, best_freq);
+    LOG_D("Setting Frequency to %.2fMHz (%.2f) (error: %.2fMHz)", target_freq, best_freq, min_diff);
     return true;
 }
 
@@ -129,8 +136,8 @@ uint32_t BM1370::get_asic_difficulty(){
     return this->_diff_current;
 }
 
-void BM1370::frequency_ramp_up(float target_frequency){
-    this->set_frequency(56.25, target_frequency);
+bool BM1370::frequency_ramp_up(float target_frequency){
+    return this->set_frequency(56.25, target_frequency);
 }
 
 bool BM1370::set_frequency(float current_frequency, float target_frequency){
@@ -159,17 +166,17 @@ bool BM1370::set_frequency(float current_frequency, float target_frequency){
             next_dividable = floor(current / step) * step;
         }
         current = next_dividable;
-        if (!this->_set_hash_frequency(-1, current, 0.002)) return false;
+        if (!this->_set_hash_frequency(-1, current)) return false;
         delay(1);
     }
 
     while ((direction > 0 && current < target_frequency) || (direction < 0 && current > target_frequency)) {
         float next_step = fminf(fabs(direction), fabs(target_frequency - current));
         current += direction > 0 ? next_step : -next_step;
-        if (!this->_set_hash_frequency(-1, current, 0.002)) return false;
+        if (!this->_set_hash_frequency(-1, current)) return false;
         delay(1);
     }
-    if (!this->_set_hash_frequency(-1, target_frequency, 0.002)) return false;
+    if (!this->_set_hash_frequency(-1, target_frequency)) return false;
     return true;
 }
 
@@ -210,7 +217,7 @@ uint8_t BM1370::get_asic_count(){
     return chip_counter;
 }
 
-void BM1370::init(uint64_t freq, int diff, uint8_t asic_count){
+bool BM1370::init(uint64_t freq, int diff, uint8_t asic_count){
     LOG_W("************************************************************");
 
     this->_set_version_mask(ASIC_DEFAULT_VSERSION_MASK);
@@ -282,7 +289,10 @@ void BM1370::init(uint64_t freq, int diff, uint8_t asic_count){
     this->_send_bm1370((TYPE_CMD | GROUP_ALL | CMD_WRITE), init145, 6);
 
 
-    this->frequency_ramp_up((float)freq);//do_frequency_ramp_up();
+    bool freq_ok = this->frequency_ramp_up((float)freq);//do_frequency_ramp_up();
+    if (!freq_ok) {
+        LOG_E("PLL ramp to %.0f MHz FAILED, ASIC is stuck at a lower clock — hashrate will be reduced", (float)freq);
+    }
 
 
     //register 10 is still a bit of a mystery. discussion: https://github.com/skot/ESP-Miner/pull/167
@@ -297,6 +307,7 @@ void BM1370::init(uint64_t freq, int diff, uint8_t asic_count){
     uint8_t init157[6] = {0x00, 0xA4, 0x90, 0x00, 0xFF, 0xFF}; 
     this->_send_bm1370((TYPE_CMD | GROUP_ALL | CMD_WRITE), init157, 6);
     LOG_W("************************************************************");
+    return freq_ok;
 }
 
 void BM1370::send_work_to_asic(asic_job *job){

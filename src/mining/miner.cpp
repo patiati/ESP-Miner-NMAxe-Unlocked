@@ -84,8 +84,14 @@ bool AsicMinerClass::begin(uint16_t freq, uint16_t diff, uint32_t init_baudrate,
     // register writes (PLL, diff, etc.) will be garbled and init silently fails.
     this->_asic->BMxxx::change_uart_baud(init_baudrate);  // local-only, derived override skipped
     this->_asic->reset();
-    this->_asic->init(freq, diff, this->_asic_count);
-    this->_asic_freq_current = freq;
+    bool asic_init_ok = this->_asic->init(freq, diff, this->_asic_count);
+    if (asic_init_ok) {
+        this->_asic_freq_current = freq;
+    } else {
+        // Keep _asic_freq_current at 0: the ASIC clock is unknown (ramp aborted),
+        // do not claim the requested frequency.
+        LOG_E("ASIC init: PLL did not reach %.0u MHz, actual clock unknown (see driver log above)", (unsigned)freq);
+    }
     this->_asic_ready = true;
     if (this->_asic_freq_mutex != NULL && xSemaphoreTake(this->_asic_freq_mutex, pdMS_TO_TICKS(100)) == pdTRUE) {
         if (this->_asic_freq_target == freq) this->_asic_freq_update_pending = false;

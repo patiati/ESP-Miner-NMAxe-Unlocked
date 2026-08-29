@@ -118,8 +118,8 @@ uint32_t BM1373::get_asic_difficulty(){
     return this->_diff_current;
 }
 
-void BM1373::frequency_ramp_up(float target_frequency){
-    this->set_frequency(56.25, target_frequency);
+bool BM1373::frequency_ramp_up(float target_frequency){
+    return this->set_frequency(56.25, target_frequency);
 }
 
 bool BM1373::set_frequency(float current_frequency, float target_frequency){
@@ -196,7 +196,7 @@ uint8_t BM1373::get_asic_count(){
     return chip_counter;
 }
 
-void BM1373::init(uint64_t freq, int diff, uint8_t asic_count){
+bool BM1373::init(uint64_t freq, int diff, uint8_t asic_count){
     LOG_W("Initializing BM1373 ASICs with frequency %.2f MHz, difficulty %d, and %d chips", (float)freq, diff, asic_count);
     this->_asic_count = asic_count ? asic_count : 1; // cached for asic_id decode
     // 1. Set version mask (one extra after get_asic_count's 4)
@@ -256,7 +256,10 @@ void BM1373::init(uint64_t freq, int diff, uint8_t asic_count){
     this->_send_bm1373((TYPE_CMD | GROUP_ALL | CMD_WRITE), init54, 6);
 
     // 12. Frequency ramp up
-    this->frequency_ramp_up((float)freq);
+    bool freq_ok = this->frequency_ramp_up((float)freq);
+    if (!freq_ok) {
+        LOG_E("PLL ramp to %.0f MHz FAILED, ASIC is stuck at a lower clock — hashrate will be reduced", (float)freq);
+    }
 
     // 13. Version Rolling frequency register 0x10
     uint32_t vr_reg = 0x15A4;
@@ -272,6 +275,7 @@ void BM1373::init(uint64_t freq, int diff, uint8_t asic_count){
     uint8_t init_a4_final[6] = {0x00, 0xA4, 0x90, 0x00, 0xFF, 0xFF};
     this->_send_bm1373((TYPE_CMD | GROUP_ALL | CMD_WRITE), init_a4_final, 6);
     LOG_W("BM1373 ASICs initialized successfully");
+    return freq_ok;
 }
 
 void BM1373::send_work_to_asic(asic_job *job){
