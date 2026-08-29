@@ -179,8 +179,8 @@ BoardSpecConfig get_board_config_compile_time() {
     config.ui.dashboard_page.heat.vcore          = {0.0f, 100.0f};
     config.ui.dashboard_page.heat.fan            = {0.0f, 9000.0f};
     config.ui.dashboard_page.performance.asic_freq_req  = {390.0f, 800.0f};
-    config.ui.dashboard_page.performance.vcore_req      = {0.900f, 1.500f};
-    config.ui.dashboard_page.performance.vcore_measure  = {0.900f, 1.500f};
+    config.ui.dashboard_page.performance.vcore_req      = {0.900f, 1.600f};
+    config.ui.dashboard_page.performance.vcore_measure  = {0.900f, 1.600f};
     config.ui.setting_page.oc = {
         {"400 MHz",           400},
         {"440 MHz",           440},
@@ -202,6 +202,13 @@ BoardSpecConfig get_board_config_compile_time() {
         {"1200 mV",           1200},
         {"1225 mV",           1225},
         {"1250 mV",           1250},
+        {"1275 mV",           1275},
+        {"1300 mV",           1300},
+        {"1350 mV",           1350},
+        {"1400 mV",           1400},
+        {"1450 mV",           1450},
+        {"1500 mV",           1500},
+        {"1550 mV",           1550},
     };
     config.btn.boot_pin              = 0;
     config.btn.user_pin              = 12;
@@ -229,7 +236,7 @@ BoardSpecConfig get_board_config_compile_time() {
     config.asic.req_frq              = nvs_config_get_u16(NVS_CONFIG_ASIC_FREQ, config.asic.default_frq);
     config.asic.req_vcore            = nvs_config_get_u16(NVS_CONFIG_ASIC_VOLTAGE, config.asic.default_vcore);
     config.asic.min_vcore            = 1000;
-    config.asic.max_vcore            = 1250;
+    config.asic.max_vcore            = 1550;
     config.asic.diff_thr_init        = 1024;
     config.asic.rx_pin               = 44;
     config.asic.tx_pin               = 43;
