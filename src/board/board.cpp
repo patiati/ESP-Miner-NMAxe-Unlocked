@@ -178,18 +178,43 @@ BoardSpecConfig get_board_config_compile_time() {
     config.ui.dashboard_page.heat.asic           = {0.0f, 80.0f};
     config.ui.dashboard_page.heat.vcore          = {0.0f, 100.0f};
     config.ui.dashboard_page.heat.fan            = {0.0f, 9000.0f};
-    config.ui.dashboard_page.performance.asic_freq_req  = {390.0f, 800.0f};
+    config.ui.dashboard_page.performance.asic_freq_req  = {400.0f, 1200.0f};
     config.ui.dashboard_page.performance.vcore_req      = {0.900f, 1.600f};
     config.ui.dashboard_page.performance.vcore_measure  = {0.900f, 1.600f};
     config.ui.setting_page.oc = {
         {"400 MHz",           400},
-        {"440 MHz",           440},
-        {"490 MHz",           490},
+        {"425 MHz",           425},
+        {"450 MHz",           450},
+        {"475 MHz",           475},
+        {"500 MHz",           500},
+        {"525 MHz",           525},
         {"550 MHz",           550},
         {"575 MHz",           575},
         {"600 MHz (default)", 600},
+        {"625 MHz",           625},
         {"650 MHz",           650},
+        {"675 MHz",           675},
         {"700 MHz",           700},
+        {"725 MHz",           725},
+        {"750 MHz",           750},
+        {"775 MHz",           775},
+        {"800 MHz",           800},
+        {"825 MHz",           825},
+        {"850 MHz",           850},
+        {"875 MHz",           875},
+        {"900 MHz",           900},
+        {"925 MHz",           925},
+        {"950 MHz",           950},
+        {"975 MHz",           975},
+        {"1000 MHz",          1000},
+        {"1025 MHz",          1025},
+        {"1050 MHz",          1050},
+        {"1075 MHz",          1075},
+        {"1100 MHz",          1100},
+        {"1125 MHz",          1125},
+        {"1150 MHz",          1150},
+        {"1175 MHz",          1175},
+        {"1200 MHz",          1200},
     };
     config.ui.setting_page.vc = {
         {"1000 mV",           1000},
