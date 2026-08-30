@@ -1292,15 +1292,26 @@ void power_loop_thread_entry(void* args) {
         }
 
         uint32_t vcore_measure = power->get_vcore();
-        int32_t err = vcore_measure - spec.asic.req_vcore;
+        uint32_t req_vcore = spec.asic.req_vcore;
+
+        // Re-sync the correction integrator whenever the requested vcore changes
+        // at runtime (web/UI/benchmark), so the loop never chases the new target
+        // from a stale setpoint (slow dip/overshoot under load).
+        static uint32_t vcore_set = 0;
+        static uint32_t vcore_set_req = 0;
+        if (vcore_set_req != req_vcore) {
+            vcore_set     = req_vcore;
+            vcore_set_req = req_vcore;
+        }
+
+        int32_t err = vcore_measure - req_vcore;
         if (abs(err) <= 5) {
             LOG_D("Vcore %d/%dmV, error %d mV, Vcore within acceptable range",
-                  vcore_measure, spec.asic.req_vcore, err);
+                  vcore_measure, req_vcore, err);
             continue;
         }
         LOG_D("Vcore %d/%dmV, error %d mV, Adjust vcore for error correction %d mV",
-              vcore_measure, spec.asic.req_vcore, err, err / 5);
-        static uint32_t vcore_set = spec.asic.req_vcore;
+              vcore_measure, req_vcore, err, err / 5);
         vcore_set -= err / 2; // half error correction
         vcore_set = (vcore_set < power->get_vcore_min()) ? power->get_vcore_min() : vcore_set;
         vcore_set = (vcore_set > power->get_vcore_max()) ? power->get_vcore_max() : vcore_set;

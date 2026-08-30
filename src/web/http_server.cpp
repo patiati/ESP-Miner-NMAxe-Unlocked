@@ -516,12 +516,23 @@ void patch_setting_mining(AsyncWebServerRequest* request, uint8_t *data, size_t 
         }
         if (root.containsKey("asicVcoreReq")) {
             uint16_t req_mv = root["asicVcoreReq"].as<uint16_t>();
+            if (req_mv == 0) {
+                request->send(400, "application/json", "{\"error\":\"invalid vcore\"}");
+                free(buf); return;
+            }
+            // Clamp to board safety limits (same as benchmark apply)
+            if (g_web->spec->asic.min_vcore > 0 && req_mv < g_web->spec->asic.min_vcore) req_mv = g_web->spec->asic.min_vcore;
+            if (g_web->spec->asic.max_vcore > 0 && req_mv > g_web->spec->asic.max_vcore) req_mv = g_web->spec->asic.max_vcore;
             g_web->spec->asic.req_vcore = req_mv;
-            g_web->power->set_vcore_voltage(req_mv);
+            if (g_web->power != nullptr) g_web->power->set_vcore_voltage(req_mv);
             nvs_config_set_u16(NVS_CONFIG_ASIC_VOLTAGE, req_mv);
         }
         if (root.containsKey("asicFreqReq")) {
             uint16_t req_mhz = root["asicFreqReq"].as<uint16_t>();
+            if (req_mhz == 0) {
+                request->send(400, "application/json", "{\"error\":\"invalid freq\"}");
+                free(buf); return;
+            }
             if (g_web->miner != nullptr && !g_web->miner->request_asic_frequency(req_mhz)) {
                 LOG_W("ASIC frequency hot-switch request failed to queue: %uMHz", req_mhz);
             }

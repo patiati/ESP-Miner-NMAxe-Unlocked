@@ -167,14 +167,16 @@ bool BM1370::set_frequency(float current_frequency, float target_frequency){
         }
         current = next_dividable;
         if (!this->_set_hash_frequency(-1, current)) return false;
-        delay(1);
+        delay(10);
     }
 
     while ((direction > 0 && current < target_frequency) || (direction < 0 && current > target_frequency)) {
         float next_step = fminf(fabs(direction), fabs(target_frequency - current));
         current += direction > 0 ? next_step : -next_step;
         if (!this->_set_hash_frequency(-1, current)) return false;
-        delay(1);
+        // 100 ms per step matches BM1373 and the reference NerdQAxePlus firmware:
+        // the ASIC PLL needs settle time between reconfigurations.
+        delay(100);
     }
     if (!this->_set_hash_frequency(-1, target_frequency)) return false;
     return true;
