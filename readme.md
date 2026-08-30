@@ -1,6 +1,6 @@
 Unlocked (Frequency & Voltage) firmware for NMAxeGamma.
 
-Stable 2GH/s @ 1000MHz + 1300mV with
+Stable 2TH/s @ 1000MHz + 1300mV with
 - 100W PSU (reported power consumption is ~45-50W)
 - AM4 heatsink with adapter: [STL](https://www.thingiverse.com/thing:7309920)
 - extra cooler on the back for the voltage regulator
