@@ -847,12 +847,16 @@ void miner_rx_thread_entry(void* args) {
                 if (pool_id_submit.length() == 0 || extra2_submit.length() == 0) continue; // slot evicted
 
                 // Deduplicate nonces within the same (pool_job_id, extranonce2) scope.
+                // Compare the two fields separately: avoids building a combined
+                // String (one heap alloc per nonce) and also prevents a
+                // ("a"+"bc" == "ab"+"c") key collision between scopes.
                 static std::unordered_set<uint32_t, std::hash<uint32_t>, std::equal_to<uint32_t>, PsramAllocator<uint32_t>> _submitted_nonces;
-                static String _dedup_job_key = "";
-                String _cur_job_key = pool_id_submit + extra2_submit;
-                if (_cur_job_key != _dedup_job_key) {
+                static String _dedup_pool_id = "";
+                static String _dedup_extra2 = "";
+                if (pool_id_submit != _dedup_pool_id || extra2_submit != _dedup_extra2) {
                     _submitted_nonces.clear();
-                    _dedup_job_key = _cur_job_key;
+                    _dedup_pool_id = pool_id_submit;
+                    _dedup_extra2 = extra2_submit;
                 }
                 if (_submitted_nonces.count(result.asic.nonce)) {
                     LOG_W("Dup nonce 0x%08x skipped (pool_job=%s)", result.asic.nonce, pool_id_submit.c_str());

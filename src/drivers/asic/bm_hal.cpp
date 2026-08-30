@@ -51,7 +51,10 @@ size_t BMxxx::receive(uint8_t *buf, uint16_t len, uint32_t timeout_ms){
             break;
         }
         if (millis() - start_time >= timeout_ms) break;
-        else delay(1);
+        // 5 ms poll granularity: nonce/HCN pickup latency is irrelevant at this
+        // rate (shares stay valid for seconds), and it cuts idle UART poll
+        // wakeups from ~1 kHz to ~200 Hz.
+        else delay(5);
     }
     // dbg::hex_print(buf, received, "Receive data from ASIC");
     return received;
