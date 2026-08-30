@@ -402,7 +402,7 @@ void MinerApp::_begin_infra(BootProgress& boot) {
     // these set pending flags consumed by the LVGL thread in render_update().
     button_ctx.on_next_page = [](){ UIManager::instance().request_next_page(); };
     button_ctx.on_prev_page = [](){ UIManager::instance().request_prev_page(); };
-    button_ctx.on_activity  = [](){ UIManager::instance().wake_activity(); };
+    button_ctx.on_activity  = [](){ UIManager::instance().wake_activity(); cpu_activity_stamp(); };
     _ctx_button = &button_ctx;
 
     _create_task(button_thread_entry, "(button)", 1024 * 2, _ctx_button, TASK_PRIORITY_BTN, 1);
@@ -511,6 +511,7 @@ void MinerApp::_begin_miners(BootProgress& boot) {
     mctx.power             = _hal_power;
     mctx.spec              = &_board_spec;
     mctx.miner             = _service_miner;
+    mctx.stratum           = _service_stratum;
     mctx.status            = _state_miner;
     mctx.pwr               = &_state_power_telemetry;
     mctx.temp              = &_state_temp;

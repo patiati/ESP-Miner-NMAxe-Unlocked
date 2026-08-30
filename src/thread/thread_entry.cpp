@@ -1541,6 +1541,59 @@ void fan_thread_entry(void* args) {
 }
 
 // ── Monitor: NTP/time sync, telemetry, hashrate calc, safety watchdogs ──────
+// ── CPU frequency governor ──────────────────────────────────────────────────
+//    The ESP32-S3 boots at 240 MHz and the mining steady state is mostly
+//    semaphore-waiting, so downclock to CPU_FREQ_IDLE_MHZ when idle to save
+//    power (directly improves J/TH). Any activity below restores/keeps 240 MHz
+//    within one monitor tick. Set CPU_FREQ_IDLE_MHZ = 240 to disable, or 80
+//    for maximum savings (UI gets visibly slower but no function is lost).
+static const uint32_t CPU_FREQ_ACTIVE_MHZ   = 240;
+static const uint32_t CPU_FREQ_IDLE_MHZ     = 160;
+static const uint32_t CPU_GOV_COOLDOWN_MS   = 65 * 1000;  // downclock after this long without web/UI activity
+                                                            // (must exceed the slowest dashboard poll, 60 s, or an open
+                                                            // monitor page would flap the CPU between states)
+static const uint32_t CPU_GOV_BOOT_GRACE_MS = 90 * 1000;  // keep 240 during boot/init
+
+static volatile uint32_t g_cpu_activity_ms = 0;  // last web/UI activity stamp
+
+void cpu_activity_stamp() {
+    g_cpu_activity_ms = millis();
+}
+
+static void cpu_gov_update(MonitorCtx* ctx) {
+    const uint32_t now = millis();
+    const uint32_t cur = getCpuFrequencyMhz();
+    if (cur != CPU_FREQ_ACTIVE_MHZ && cur != CPU_FREQ_IDLE_MHZ) return; // unknown state, don't touch
+
+    const bool active =
+        now < CPU_GOV_BOOT_GRACE_MS ||                                        // boot/init phase
+        (ctx->wifi_status != nullptr && *ctx->wifi_status != WL_CONNECTED) || // wifi connect/reconnect work
+        (ctx->ota_running != nullptr && *ctx->ota_running) ||                 // firmware/FS update
+        (ctx->bm_mode != nullptr && *ctx->bm_mode != 0) ||                    // benchmark sweep
+        (ctx->miner != nullptr && ctx->miner->is_asic_frequency_updating()) ||// ASIC PLL ramp
+        (ctx->status != nullptr && ctx->status->is_controlled_idle()) ||      // paused/error/resuming
+        (ctx->stratum != nullptr && !ctx->stratum->is_subscribed()) ||        // pool (re)connect / TLS
+        webSocket.count() > 0 ||                                              // web logs/monitor WS attached
+        (now - g_cpu_activity_ms) < CPU_GOV_COOLDOWN_MS;                      // recent REST poll or button press
+
+    const uint32_t target = active ? CPU_FREQ_ACTIVE_MHZ : CPU_FREQ_IDLE_MHZ;
+    if (target == cur) return;
+
+    // Re-assert the ASIC UART baud AFTER the switch: the APB clock follows
+    // the CPU core and this core's HardwareSerial registers no APB-change
+    // callback, so the divider must be recomputed against the new APB
+    // (idempotent if the driver already kept it in sync). A byte lost in the
+    // microsecond window is self-healed by the RX parser's invalid-packet
+    // path. The debug console is USB CDC (HWCDC) — no baud to maintain.
+    const uint32_t asic_baud = (ctx->miner != nullptr && ctx->miner->is_asic_ready())
+                               ? ctx->spec->asic.com_baud_work
+                               : ctx->spec->asic.com_baud_init;
+    setCpuFrequencyMhz(target);
+    if (ctx->spec->asic.com_port != nullptr) ctx->spec->asic.com_port->updateBaudRate(asic_baud);
+    LOG_W("CPU governor: %lu -> %lu MHz (%s)", (unsigned long)cur, (unsigned long)target,
+          active ? "activity" : "idle");
+}
+
 //    Mirrors legacy monitor_thread_entry; board_sal_t* -> MonitorCtx* (DI).
 //    UI page-rolling and backlight control are owned by the reflect UI
 //    framework, so those legacy branches are intentionally omitted here.
@@ -1580,6 +1633,9 @@ void monitor_thread_entry(void* args) {
 
     while (true) {
         delay(1000);
+
+        // --- CPU frequency governor (240 MHz active / downclock when idle) ---
+        cpu_gov_update(ctx);
 
         // --- NTP sync ---
         bool wifi_up     = (WL_CONNECTED == *ctx->wifi_status);

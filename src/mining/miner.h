@@ -86,6 +86,7 @@ public:
     bool apply_pending_asic_frequency();
     bool is_asic_frequency_updating();
     uint16_t get_asic_frequency_current();
+    bool is_asic_ready() const { return _asic_ready; }
     bool mining(pool_job_data_t *pool_job);
     void poll_hcn_register();
     uint32_t set_asic_diff(uint64_t diff);

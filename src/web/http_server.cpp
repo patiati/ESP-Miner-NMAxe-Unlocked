@@ -7,6 +7,7 @@
 #include "http_server.h"
 #include "web_ctx.h"
 #include "app/system_events.h"
+#include "thread/thread_entry.h"
 #include "ui/ui_manager.h"
 #include "nvs/nvs_config.h"
 #include "utils/helper.h"
@@ -1011,7 +1012,8 @@ void get_status_history(AsyncWebServerRequest* request){
 
 // GET /api/dashboard/chart/realtime -- single latest data point for live chart update.
 void get_status_realtime(AsyncWebServerRequest* request){
-    uint32_t json_size_max = 1024; // in bytes 
+    cpu_activity_stamp();   // periodic dashboard poll counts as CPU-governor activity
+    uint32_t json_size_max = 1024; // in bytes
     
     // Use local document instead of static to prevent memory leaks
     BasicJsonDocument<PsramJsonAllocator> root(json_size_max);

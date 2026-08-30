@@ -36,6 +36,9 @@ void fan_thread_entry(void* args);
 // ── Monitor: NTP/time, telemetry, hashrate calc, safety watchdogs, history ──
 void monitor_thread_entry(void* args);
 
+// ── CPU governor: activity stamp for web/UI; checked 1 Hz by the monitor ────
+void cpu_activity_stamp();
+
 // ── Daemon: reboot orchestration + factory reset + freeze watchdogs ─────────
 void daemon_thread_entry(void* args);
 
