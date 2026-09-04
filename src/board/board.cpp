@@ -167,13 +167,13 @@ BoardSpecConfig get_board_config_compile_time() {
     config.spi.miso_pin              = -1;
     config.spi.mosi_pin              = 48;
     config.spi.sclk_pin              = 38;
-    config.ui.hashrate_dist_page.max_x_hr  = 2000;
-    config.ui.hashrate_dist_page.max_x_bars= 20;
+    config.ui.hashrate_dist_page.max_x_hr  = 2500;
+    config.ui.hashrate_dist_page.max_x_bars= 25;
     config.ui.hashrate_dist_page.count     = 0;
 
     config.ui.dashboard_page.power.vbus          = {0.0f, 15.0f};
     config.ui.dashboard_page.power.ibus          = {0.0f, 5.0f};
-    config.ui.dashboard_page.power.power         = {0.0f, 50.0f};
+    config.ui.dashboard_page.power.power         = {0.0f, 100.0f};
     config.ui.dashboard_page.heat.mcu            = {0.0f, 75.0f};
     config.ui.dashboard_page.heat.asic           = {0.0f, 80.0f};
     config.ui.dashboard_page.heat.vcore          = {0.0f, 100.0f};
@@ -249,7 +249,7 @@ BoardSpecConfig get_board_config_compile_time() {
     config.pwr.vbus_min_required     = 8000;// mV, minimum vbus voltage to start mining
     config.pwr.temp_limit.high       = 85.0f;
     config.pwr.temp_limit.medium     = 75.0f;
-    config.pwr.temp_limit.low        = 50.0f;
+    config.pwr.temp_limit.low        = 40.0f;
     config.pwr.power_low_threshold   = 10.0f; // Watt
     config.iic.scl_pin               = 8;   
     config.iic.sda_pin               = 9;
